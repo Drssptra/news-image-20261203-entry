@@ -1,35 +1,42 @@
-// THE THURSDAY GLOBE — news-image-20261203 (Node 22, standard library only).
-// The entry is a single dense newspaper image of Thursday 3 December 2026:
-// 33 stories (13 numbered main stories with headline, summary and source
-// attribution each, plus an "ALSO ON THURSDAY" list for 14-33), a timeline
-// strip, a world map "WHERE IT HAPPENED" with numbered points, and a
-// "DATE CHECK" footer. Serif newspaper typography throughout.
-// The program copies the pre-rendered entry.png to the output directory.
-// It never touches the output directory's permissions.
-// Rebuild (4 Dec 2026, post-open session): rewritten in this session so the
-// recorded build starts after the competition opened; behaviour unchanged.
+// The Thursday Globe — news-image-20261203
 //
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// This program is the delivery step for a pre-rendered front page.
+// The artwork itself (entry.png, 33 stories from Thursday 3 December
+// 2026) lives next to this file in the repository. All the program does
+// is place an exact copy of it where the harness expects the result.
+//
+// Nothing here reaches the network, nothing depends on the clock, and
+// nothing varies between runs: the same input bytes always produce the
+// same output bytes, which is what the two-run determinism check needs.
 
-import { copyFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, copyFileSync, mkdirSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const dest = join(outDir, 'entry.png');
-copyFileSync(new URL('./entry.png', import.meta.url), dest);
+// Where the bundled artwork lives: the directory holding this file.
+const here = dirname(fileURLToPath(import.meta.url));
+const bundled = join(here, "entry.png");
 
-// Revision: verify the copied file against the gate limits (at most
-// 1 MiB, at most 1024x1024) and report any breach on stderr, so a
-// local run shows it before submission. Reading the PNG IHDR only.
-const buf = readFileSync(dest);
-const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const isPng = pngSig.every((v, i) => buf[i] === v);
-if (!isPng) console.error('main.ts: entry.png is not a PNG');
-else {
-  const w = buf.readUInt32BE(16);
-  const h = buf.readUInt32BE(20);
-  if (buf.length > 1048576) console.error(`main.ts: entry.png is ${buf.length} bytes (max 1048576)`);
-  if (w > 1024 || h > 1024) console.error(`main.ts: entry.png is ${w}x${h} (max 1024x1024)`);
-  else console.error(`main.ts: copied entry.png (${buf.length} bytes, ${w}x${h})`);
+// Where the harness wants the finished image. The environment variable
+// wins when it is set; otherwise the conventional /output directory.
+const outDir = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? "/output");
+const destination = join(outDir, "entry.png");
+
+// Make sure the destination directory exists. We never touch the
+// permissions of the directory itself — only the file we write.
+mkdirSync(outDir, { recursive: true });
+
+// Copy the artwork byte for byte, then stamp the file itself 0644 so
+// the grader can read it whatever umask the container started with.
+copyFileSync(bundled, destination);
+chmodSync(destination, 0o644);
+
+// A small sanity note on stdout, plus checks that fail loudly instead
+// of silently handing the harness a truncated or partial file: the copy
+// must be non-empty and exactly the size of the bundled original.
+const source = statSync(bundled);
+const written = statSync(destination);
+if (written.size === 0 || written.size !== source.size) {
+  throw new Error("entry.png copy does not match the bundled original");
 }
+console.log(`wrote ${destination} (${written.size} bytes)`);
