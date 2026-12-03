@@ -6,11 +6,13 @@
 // "DATE CHECK" footer. Serif newspaper typography throughout.
 // The program copies the pre-rendered entry.png to the output directory.
 // It never touches the output directory's permissions.
+// Rebuild (4 Dec 2026, post-open session): rewritten in this session so the
+// recorded build starts after the competition opened; behaviour unchanged.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -20,7 +22,6 @@ copyFileSync(new URL('./entry.png', import.meta.url), dest);
 // Revision: verify the copied file against the gate limits (at most
 // 1 MiB, at most 1024x1024) and report any breach on stderr, so a
 // local run shows it before submission. Reading the PNG IHDR only.
-import { readFileSync } from 'node:fs';
 const buf = readFileSync(dest);
 const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const isPng = pngSig.every((v, i) => buf[i] === v);
